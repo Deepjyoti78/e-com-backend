@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from store.models import Category, SubCategory, Product, Image,Wishlist,Cart,CartItem
+from store.models import Category, DataUpload, SubCategory, Product, Image,Wishlist,Cart,CartItem
 from accounts.api.serializers import UserRegisterSerializer
 
 class ImageSerializer(serializers.ModelSerializer):
@@ -88,3 +88,12 @@ class MergeCartItemSerializer(serializers.Serializer):
 
 class MergeCartInputSerializer(serializers.Serializer):
     items = MergeCartItemSerializer(many=True)
+
+
+
+
+class DataUploadSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = DataUpload
+        fields = "__all__"
+        read_only_fields = ["uploaded_at", "processed_rows", "status"]

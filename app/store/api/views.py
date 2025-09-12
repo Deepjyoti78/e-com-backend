@@ -1,8 +1,9 @@
+from store.tasks import process_excel_task
 from rest_framework import generics, status,filters
 from rest_framework.response import Response
 from drf_yasg.utils import swagger_auto_schema
-from store.models import Cart, CartItem, Category, SubCategory, Product,Wishlist
-from store.api.serializers import AddCartItemInputSerializer, CartSerializer, CategorySerializer, MergeCartInputSerializer, SubCategorySerializer, ProductSerializer, UpdateCartItemInputSerializer,WishListCreateDeleteSerializer,WishListSerializer
+from store.models import Cart, CartItem, Category, DataUpload, SubCategory, Product,Wishlist
+from store.api.serializers import AddCartItemInputSerializer, CartSerializer, CategorySerializer, DataUploadSerializer, MergeCartInputSerializer, SubCategorySerializer, ProductSerializer, UpdateCartItemInputSerializer,WishListCreateDeleteSerializer,WishListSerializer
 from django_filters.rest_framework import DjangoFilterBackend, FilterSet
 import django_filters
 from drf_yasg import openapi
@@ -10,6 +11,7 @@ from rest_framework.views import APIView
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.pagination import PageNumberPagination
 from django.shortcuts import get_object_or_404
+from rest_framework.parsers import MultiPartParser, FormParser
 
 
 
@@ -321,3 +323,36 @@ class MergeCartView(APIView):
             "messages": messages
         })
 
+
+
+
+
+
+class DataUploadAPIView(APIView):
+    parser_classes = [MultiPartParser, FormParser]  # This enables file uploads
+
+    @swagger_auto_schema(
+        operation_description="Upload an Excel (.xlsx) file",
+        manual_parameters=[
+            openapi.Parameter(
+                name="file",
+                in_=openapi.IN_FORM,
+                type=openapi.TYPE_FILE,
+                description="Excel file to upload",
+                required=True
+            )
+        ],
+        responses={201: DataUploadSerializer}
+    )
+    def post(self, request, *args, **kwargs):
+        file = request.FILES.get("file")
+        if not file:
+            return Response({"error": "No file uploaded"}, status=status.HTTP_400_BAD_REQUEST)
+        if not file.name.endswith(".xlsx"):
+            return Response({"error": "Only .xlsx files are allowed"}, status=status.HTTP_400_BAD_REQUEST)
+
+        upload = DataUpload.objects.create(file=file, status="processing")
+        process_excel_task.delay(upload.id)
+
+        serializer = DataUploadSerializer(upload)
+        return Response(serializer.data, status=status.HTTP_201_CREATED)

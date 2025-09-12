@@ -1,6 +1,7 @@
 from django.urls import path
 from store.api.views import (
     CategoryListView,
+    DataUploadAPIView,
     MergeCartView,
     SubCategoryListView,
     ProductListByCategoryView,
@@ -22,4 +23,6 @@ urlpatterns = [
     path('wishlist/add-to-wishlist/',WishListAPIView.as_view(),name = "add-to-wishlist"),
     path("cart/", CartView.as_view(), name="cart"),
     path("cart/merge/", MergeCartView.as_view(), name="merge-cart"),
+    path("upload-file/", DataUploadAPIView.as_view(), name="file-upload"),
+
 ]

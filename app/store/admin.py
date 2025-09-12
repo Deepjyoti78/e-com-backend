@@ -66,7 +66,7 @@ admin.site.register(Brand, BrandAdmin)
 # ==============================
 # Image Inline (Only for Product)
 # ==============================
-class ImageAdmin(admin.TabularInline):
+class ImageInline(admin.TabularInline):
     model = Image
     extra = 1
     fields = ['image']
@@ -80,14 +80,15 @@ class ProductAdmin(admin.ModelAdmin):
     list_display = ["id", "name", "description", "price", "quantity", "category", "sub_category", "brand"]
     list_filter = ["category", "sub_category", "brand"]
     search_fields = ["name", "description"]
-    inlines = [ImageAdmin]  # ✅ Keep only Image Tab
+    inlines = [ImageInline]  # ✅ Updated inline name
+    list_per_page = 25  # ✅ Shows 25 products per page
 
     class Meta:
         model = Product
 
 
 admin.site.register(Product, ProductAdmin)
-admin.site.register(Image)
+
 
 
 # ==============================

@@ -47,22 +47,29 @@ class Brand(TimeStampModel):
         return self.name
 
 class Product(TimeStampModel):
-    name = models.CharField(max_length=64)
-    sku = models.CharField(max_length=64)
+    name = models.CharField(max_length=128)
+    sku = models.CharField(max_length=128)
     price = models.FloatField(validators=[MinValueValidator(0.0)],default=0.0)
     old_price = models.FloatField(validators=[MinValueValidator(0.0)],default=0.0,blank=True)
     is_active = models.BooleanField(default=True)
-    quantity = models.PositiveIntegerField()
+    quantity = models.PositiveIntegerField(default=1)
     description = models.TextField()
     category = models.ForeignKey('Category',on_delete=models.CASCADE,related_name="products",null=True,blank=True)
     sub_category = models.ForeignKey('SubCategory',on_delete=models.CASCADE,related_name="products",null=True,blank=True)
     brand = models.ForeignKey(Brand,on_delete=models.CASCADE,related_name="products",null=True,blank=True)
+    
+    marketer = models.CharField(max_length=64,null=True,blank=True)
+    package_details = models.CharField(max_length=128,null=True,blank=True)
+
     class Meta:
         db_table = "products"
         ordering = ["-created_at"]
 
     def __str__(self):
-        return f"{self.id} -> {self.name} -> {self.sub_category.name} -> {self.category.name}"
+        sub_cat = self.sub_category.name if self.sub_category else "No SubCategory"
+        cat = self.category.name if self.category else "No Category"
+        return f"{self.id} -> {self.name} -> {sub_cat} -> {cat}"
+
 
     def clean(self):
         sub_category_list = SubCategory.objects.filter(category = self.category).values_list("id",flat = True)
@@ -71,20 +78,34 @@ class Product(TimeStampModel):
         super(Product, self).clean()
 
 
-
 class Image(TimeStampModel):
-    image = models.ImageField(upload_to='images/products/main/',default = "fabfarm.jpg")
-    products = models.ForeignKey("Product",on_delete=models.CASCADE,related_name='images')
+    image = models.ImageField(
+        upload_to="images/products/main/",
+        default="logo.jpg",
+        null=True,
+        blank=True
+    )
+    product = models.ForeignKey(  # ✅ renamed to product (not products)
+        "Product",
+        on_delete=models.CASCADE,
+        related_name="images",
+        null=True,
+        blank=True
+    )
 
     class Meta:
-        ordering = ['-created_at']
-         
-    def save(self,*args,**kwargs):
-        super().save(*args,**kwargs)
-        img = PIL.Image.open(self.image.path)
-        output_size = (500,400)
-        img.thumbnail(output_size)
-        img.save(self.image.path)
+        ordering = ["-created_at"]
+
+    def save(self, *args, **kwargs):
+        super().save(*args, **kwargs)
+        if self.image and hasattr(self.image, "path"):
+            try:
+                img = PIL.Image.open(self.image.path)
+                output_size = (500, 400)
+                img.thumbnail(output_size)
+                img.save(self.image.path)
+            except Exception:
+                pass  # Avoid breaking admin on image errors
 
 
 
@@ -123,10 +144,7 @@ class CartItem(models.Model):
     def subtotal(self):
         return self.product.price * self.quantity
     
-    # Add this property
-    @property
-    def subtotal(self):
-        return self.quantity * self.price
+
     
     def __str__(self):
         return f"{self.product.name} ({self.quantity})"
@@ -139,3 +157,17 @@ class RecentView(TimeStampModel):
     class Meta:
         ordering = ["-created_at"]
 
+
+
+
+class DataUpload(TimeStampModel):
+    file = models.FileField(upload_to="uploads/")
+    processed_rows = models.IntegerField(default=0)  # optional
+    status = models.CharField(
+        max_length=20, 
+        choices=[("pending", "Pending"), ("processing", "Processing"), ("done", "Done"), ("failed", "Failed")], 
+        default="pending"
+    )
+
+    def __str__(self):
+        return self.file.name

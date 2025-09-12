@@ -323,3 +323,15 @@ CORS_ALLOW_ALL_ORIGINS = True
 RAZORPAY_KEY_ID = config("RAZORPAY_KEY_ID")
 RAZORPAY_KEY_SECRET = config("RAZORPAY_KEY_SECRET")
 RAZORPAY_WEBHOOK_SECRET=config("RAZORPAY_WEBHOOK_SECRET")
+
+
+# Celery
+CELERY_BROKER_URL = config("CELERY_BROKER_URL", "redis://redis:6379/0")
+CELERY_RESULT_BACKEND = config("CELERY_RESULT_BACKEND", "django-db")  # optional
+CELERY_ACCEPT_CONTENT = ["json"]
+CELERY_TASK_SERIALIZER = "json"
+CELERY_RESULT_SERIALIZER = "json"
+CELERY_TIMEZONE = "Asia/Kolkata"
+
+# Add django_celery_results if using DB result backend
+INSTALLED_APPS += ["django_celery_results"]

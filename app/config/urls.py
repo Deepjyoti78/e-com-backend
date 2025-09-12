@@ -24,7 +24,7 @@ schema_view = get_schema_view(
     ),
     public=True,
     permission_classes=[],  # Empty permissions for public access    
-    url='https://medilab.instaviv.com' if not settings.DEBUG else 'http://localhost:9005'
+    url='https://medilab.instaviv.com' if not settings.DEBUG else 'http://localhost:9006'
 
 )
 
