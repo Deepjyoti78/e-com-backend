@@ -2,11 +2,12 @@ from rest_framework import serializers
 from orders.models import Order, OrderItem
 from store.models import Product
 from accounts.models import Address
+from rest_framework import serializers
 
 class CreateOrderSerializer(serializers.Serializer):
-    address_id = serializers.IntegerField()
-    payment_method = serializers.ChoiceField(choices=["COD", "RAZORPAY"], default="RAZORPAY")
-
+    address_id = serializers.IntegerField(required=True)
+    payment_method = serializers.CharField(required=True)
+    coupon_code = serializers.CharField(required=False, allow_blank=True, allow_null=True) # <<< ADD THIS LINE
 
 
 

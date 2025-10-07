@@ -3,6 +3,9 @@ from django.conf import settings
 from store.models import Product
 from config.base import TimeStampModel
 from accounts.models import Address,User
+from delivery.models import DeliveryProfile
+from coupons.models import Coupon # <<< ADD THIS IMPORT
+
 # --------------------------
 # ORDER MODEL
 # --------------------------
@@ -33,6 +36,28 @@ class Order(TimeStampModel):
     razorpay_payment_id = models.CharField(max_length=255, blank=True, null=True)
     razorpay_signature = models.CharField(max_length=255, blank=True, null=True)
 
+    delivery_person = models.ForeignKey(
+        DeliveryProfile,
+        on_delete=models.SET_NULL,
+        related_name='orders',
+        null=True,
+        blank=True
+    )
+
+    # --- NEW COUPON FIELDS ---
+    coupon = models.ForeignKey(
+        Coupon,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='orders'
+    )
+    discount_amount = models.DecimalField(
+        max_digits=10, 
+        decimal_places=2, 
+        default=0.00
+    )
+
     class Meta:
         ordering = ["-created_at"]
 
@@ -55,8 +80,6 @@ class OrderItem(TimeStampModel):
 
     def __str__(self):
         return f"{self.product.name} ({self.quantity})"
-
-    
 
 
 # --------------------------

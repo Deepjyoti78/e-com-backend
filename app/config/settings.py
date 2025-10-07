@@ -46,6 +46,10 @@ INSTALLED_APPS = [
     "tokens",
     "store",
     "orders",
+    # "delivery",
+    'delivery.apps.DeliveryConfig',
+    'coupons.apps.CouponsConfig',
+    'labs.apps.LabsConfig',
     
     # Third-party apps
     "corsheaders",
@@ -183,6 +187,7 @@ TWILIO_PHONE_NUMBER=config('TWILIO_PHONE_NUMBER')
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': (
         'rest_framework_simplejwt.authentication.JWTAuthentication',
+        'rest_framework.authentication.SessionAuthentication',
     ),
     'PAGE_SIZE': 10,  # Number of items per page
 

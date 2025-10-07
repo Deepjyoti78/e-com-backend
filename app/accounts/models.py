@@ -1,11 +1,9 @@
-
-
 from django.contrib.auth.models import AbstractBaseUser, PermissionsMixin
 from django.db import models
 from config.base import TimeStampModel
 from accounts.managers import UserManager
 
-class User(AbstractBaseUser, PermissionsMixin,TimeStampModel):
+class User(AbstractBaseUser, PermissionsMixin, TimeStampModel):
     mobile = models.CharField(max_length=10, null=True, blank=True, unique=True)
     email = models.EmailField(max_length=255, null=True, blank=True, unique=True)
     is_mobile_verified = models.BooleanField(default=False)
@@ -39,10 +37,23 @@ class Address(TimeStampModel):
     city = models.CharField(max_length=100)
     state = models.CharField(max_length=100)
     landmark = models.CharField(max_length=255, blank=True, null=True)
+    
+    # --- NEW GEOLOCATION FIELDS ---
+    latitude = models.DecimalField(
+        max_digits=9, 
+        decimal_places=6, 
+        null=True, 
+        blank=True
+    )
+    longitude = models.DecimalField(
+        max_digits=9, 
+        decimal_places=6, 
+        null=True, 
+        blank=True
+    )
+    
     address_type = models.CharField(max_length=10, choices=ADDRESS_TYPE_CHOICES, default="HOME")
     is_default = models.BooleanField(default=False)
-
- 
 
     class Meta:
         ordering = ["-created_at"]

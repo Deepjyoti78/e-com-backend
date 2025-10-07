@@ -1,11 +1,16 @@
 from rest_framework.views import APIView
 from rest_framework.response import Response
-from rest_framework import status,viewsets
-from accounts.api.serializers import UserRegisterSerializer,ProfileSerializer,UpdateMobileSerializer,AddressSerializer
+from rest_framework import status, viewsets, generics, permissions
+from .serializers import (
+    UserRegisterSerializer, 
+    ProfileSerializer, 
+    UpdateMobileSerializer, 
+    AddressSerializer, 
+    UserAddressLocationSerializer
+)
 from drf_yasg.utils import swagger_auto_schema
-from otp.services import OTPManager, TwilioOTPService, Msg91OTPService
-from rest_framework.permissions import IsAuthenticated
-from accounts.models import User,Address
+from otp.services import OTPManager, Msg91OTPService
+from accounts.models import User, Address
 from otp.models import OTP
 
 class UserRegisterView(APIView):
@@ -19,9 +24,8 @@ class UserRegisterView(APIView):
         serializer = UserRegisterSerializer(data=request.data)
         if serializer.is_valid():
             user = serializer.save()
-            user_data = UserRegisterSerializer(user).data  # Serialize the saved user
+            user_data = UserRegisterSerializer(user).data
 
-           # Always send OTP if not verified
             if not user.is_mobile_verified:
                 otp_manager = OTPManager(Msg91OTPService())
                 otp = otp_manager.generate_and_send(user.mobile)
@@ -32,9 +36,8 @@ class UserRegisterView(APIView):
             )
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
-
 class ProfileView(APIView):
-    permission_classes = [IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated]
     @swagger_auto_schema(
         tags=["Accounts"],
         operation_description="Get user profile",
@@ -44,10 +47,8 @@ class ProfileView(APIView):
         serializer = ProfileSerializer(request.user)
         return Response(serializer.data, status=status.HTTP_200_OK)
 
-
-
 class UpdateMobileView(APIView):
-    permission_classes = [IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated]
 
     @swagger_auto_schema(
         tags=["Accounts"],
@@ -63,65 +64,52 @@ class UpdateMobileView(APIView):
             new_mobile = serializer.validated_data['new_mobile']
             otp = serializer.validated_data['otp']
 
-            # --- Step 1: Get the latest OTP for the new mobile ---
             otp_obj = OTP.objects.filter(mobile=new_mobile, code=otp).order_by("-created_at").first()
 
-            if not otp_obj:
-                return Response(
-                    {"error": "No OTP found for this mobile"},
-                    status=status.HTTP_400_BAD_REQUEST
-                )
+            if not otp_obj or otp_obj.is_expired() or otp_obj.code != otp:
+                return Response({"error": "Invalid or expired OTP"}, status=status.HTTP_400_BAD_REQUEST)
 
-            # --- Step 2: Check OTP expiration ---
-            if otp_obj.is_expired():
-                return Response(
-                    {"error": "OTP has expired"},
-                    status=status.HTTP_400_BAD_REQUEST
-                )
-
-            # --- Step 3: Check OTP validity ---
-            if otp_obj.code != otp:
-                return Response(
-                    {"error": "Invalid OTP"},
-                    status=status.HTTP_400_BAD_REQUEST
-                )
-
-            # --- Step 4: Check if mobile is already registered ---
             if User.objects.filter(mobile=new_mobile, is_mobile_verified=True).exists():
-                return Response(
-                    {"error": "This mobile is already registered with another account"},
-                    status=status.HTTP_400_BAD_REQUEST
-                )
+                return Response({"error": "This mobile is already registered"}, status=status.HTTP_400_BAD_REQUEST)
 
-            # --- Step 5: Update user's mobile ---
             user.mobile = new_mobile
             user.is_mobile_verified = True
             user.save()
 
-            # --- Step 6: Mark OTP as verified ---
             otp_obj.is_verified = True
             otp_obj.save()
 
-            return Response(
-                {"message": "Mobile number updated successfully"},
-                status=status.HTTP_200_OK
-            )
-
+            return Response({"message": "Mobile number updated successfully"}, status=status.HTTP_200_OK)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
-
 
 class AddressViewSet(viewsets.ModelViewSet):
     serializer_class = AddressSerializer
-    permission_classes = [IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
-        # ✅ Fix Swagger schema generation issue
         if getattr(self, "swagger_fake_view", False):
             return Address.objects.none()
-
-        # ✅ For real API requests → fetch only logged-in user's addresses
         return Address.objects.filter(user=self.request.user)
 
     def perform_create(self, serializer):
-        # ✅ Automatically assign the logged-in user
         serializer.save(user=self.request.user)
+
+class UserDefaultAddressLocationView(generics.RetrieveUpdateAPIView):
+    """
+    Retrieve or Update the geolocation for the logged-in user's default address.
+    """
+    serializer_class = UserAddressLocationSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_object(self):
+        try:
+            return Address.objects.get(user=self.request.user, is_default=True)
+        except Address.DoesNotExist:
+            return None
+
+    def get(self, request, *args, **kwargs):
+        address = self.get_object()
+        if not address:
+            return Response({"detail": "Default address not found."}, status=status.HTTP_404_NOT_FOUND)
+        serializer = self.get_serializer(address)
+        return Response(serializer.data)
